@@ -46,7 +46,14 @@ The smallest end-to-end flow, for one game and one ticket category: take a ticke
 
 ## My role
 
-I designed the workflow and its human-oversight rules, and I approve the phases. The implementation is owned by a colleague on the AI enablement team. The support knowledge is maintained with the support team.
+I am building the whole architecture of the system, end to end:
+
+- **Infrastructure:** the servers and pods it runs on.
+- **Model access:** the foundation models, through Amazon Bedrock.
+- **Features:** the full set of capabilities in the main stream and in the spec.
+- **Product design:** the mockups, the workflow and its human-oversight rules, and the phase approvals.
+
+The pilot pieces that exist today, the hourly command and the review artifact, were built by a colleague on the AI enablement team. The support knowledge is maintained with the support team.
 
 ## What is still open
 
