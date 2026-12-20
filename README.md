@@ -1,4 +1,4 @@
-# BeachSup: an AI-assisted support workflow with a human in the loop
+# BeachSup: one support system that replaces the help desk and its AI assistant
 
 **Maayan Batit** · Head of Data & AI, Beach Bum (a Voodoo mobile games studio) · 2026
 
@@ -8,46 +8,41 @@ This repository holds a short spec for a support system that is being built now.
 
 **Status legend.** *Exists today* means working in a pilot. *This week* means the planned build. *Open* means a decision is still to be made.
 
-## The support problem
+## BeachSup starts by replacing two tools
 
-Players write to support in many languages, and a large share of the messages are not in English. Each message needs the same handful of steps: understand what the player wants, check the claim against our data, decide what support may do, and write a reply in the player's language. Doing that by hand has three costs:
+Support today runs on two layers:
 
-- **Slow and uneven.** The answer depends on who picks up the ticket and how well they know the rules.
-- **Hidden gaps.** Some player messages never become tickets in the help-desk tool, and nobody notices.
-- **Risky shortcuts.** Anything that involves money, coins or an account needs a careful check. Speed pressure invites mistakes.
+- **Freshdesk**, the ticketing queue. Players' emails arrive as tickets. The category is a weak, player-chosen form field, tags are applied by hand, and an agent opens the internal admin system for every ticket to check the claim. A person always answers.
+- **Eesel**, an AI assistant on top of the queue. It classifies tickets, drafts replies and sends some low-risk ones directly. It never decides compensation or refunds.
 
-The goal is a system that does the repetitive reading, checking and drafting, and leaves the decisions that carry risk to a person. It should earn the right to act alone category by category, with measurements, and it starts by acting on nothing.
+BeachSup is **one system that replaces both**: the queue and the assistant. It is not a second assistant added to the same queue. It keeps the useful split Eesel introduced, a draft that waits for a person and a direct send for low-risk cases, and makes the second one something a category earns.
+
+## The main stream
+
+The point of BeachSup is the path from a player's email to a safe action:
+
+1. **Receive** the email.
+2. **Analyze** its content: what the player wants, in which language, which category.
+3. **Work out what to check**, and where: the data warehouse (Redshift), the game database (MySQL) or the internal admin system (BOS).
+4. **Understand the action needed**: reply only, change something on the account, or escalate.
+5. **Decide what to reply** to the customer, in their language, and **what to flag** to the support team.
+
+**In the first version, everything needs a support person's approval.** Nothing is sent and nothing on an account changes without one. Over time, categories that are safe and consistently approved unchanged earn some autonomy. Anything involving real money, account deletion, coins or purchase locks stays human.
 
 ## What exists today
 
-Two pieces already demonstrate the workflow. Neither is the finished system.
+An engineer on the team has built the first pieces, and together they already show the main stream:
 
-**1. A review artifact.** A published dashboard shows each support case with the fields a reviewer needs:
+- **An hourly command** that pulls new tickets, tags each into one of ten categories from the message text, keeps a per-case log so silent omissions would show, and updates the support knowledge only when a case brings genuinely new information.
+- **A review artifact** that shows each case with its category, language, English translation, what to check, a recommendation, a suggested action, a drafted reply in the player's language with an English translation, and a reviewer feedback area with three choices (approve, approve and do it myself, do not approve with a correction).
+- **One deterministic check** for a missed-prize complaint, which queries the warehouse and returns facts as code, not as model text.
+- **A starter answer bank** imported from the help desk's saved replies, and a study that compares the help desk, the warehouse table and the mailbox.
 
-- the detected category, the player's language and an English translation;
-- what to check, a short recommendation and a suggested action (reply only, change something on the account, or escalate);
-- a drafted reply in the player's language, plus a faithful English translation so a reviewer who does not read that language can verify what would be sent;
-- a self-reported confidence level, labelled as not evaluated;
-- a reviewer feedback area with three choices: approve, approve and I will do it myself, or do not approve with a correction. Free text is read as a signal of what to fix.
-
-It is a snapshot, not a live app, and every case is in human review. Nothing is sent from it.
-
-**2. A ticket-handling command.** An hourly command pulls new tickets from the data warehouse and tags each one with exactly one of ten categories, using the message text and not the player's own form choice. It records every tagged and skipped case in a log so a silent omission would show, and it updates the support knowledge only when a case brings genuinely new information. Changes to the core decision knowledge always go through a reviewed pull request. It writes nothing to the help-desk tool and sends nothing to players.
-
-Together they show the shape of the system: classify, decide what to check, recommend, draft, and let a person decide.
+None of them sends anything to a player.
 
 ## What we are building this week
 
-The smallest end-to-end flow, for one game and one ticket category:
-
-1. take a ticket in;
-2. classify it and translate it;
-3. run one deterministic check against our data;
-4. recommend an action and draft a reply with its translation;
-5. put it in front of a reviewer who approves, approves-and-does-it-themselves, or rejects with a reason;
-6. record the decision and the feedback.
-
-The system sends nothing and changes nothing on any account in this version. See the [spec](docs/spec-v0.1.md) for the inputs, the decision rules, the approval table, a synthetic ticket and the acceptance criteria.
+The smallest end-to-end flow, for one game and one ticket category: take a ticket in, classify and translate it, run one check, recommend an action, draft a reply, put it in front of a reviewer, and record the decision. See the [spec](docs/spec-v0.1.md) for the inputs, decision rules, approval table, a synthetic ticket and acceptance criteria.
 
 ## My role
 
