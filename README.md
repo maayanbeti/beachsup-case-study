@@ -29,31 +29,33 @@ The point of BeachSup is the path from a player's email to a safe action:
 
 **In the first version, everything needs a support person's approval.** Nothing is sent and nothing on an account changes without one. Over time, categories that are safe and consistently approved unchanged earn some autonomy. Anything involving real money, account deletion, coins or purchase locks stays human.
 
-## What exists today
+## How it started: two design probes
 
-An engineer on the team has built the first pieces, and together they already show the main stream:
+Before building the system, we built two small pieces to test the idea and to learn what the real design needs. An engineer on the AI enablement team built them. They are design prototypes, not the system:
 
 - **An hourly command** that pulls new tickets, tags each into one of ten categories from the message text, keeps a per-case log so silent omissions would show, and updates the support knowledge only when a case brings genuinely new information.
-- **A review artifact** that shows each case with its category, language, English translation, what to check, a recommendation, a suggested action, a drafted reply in the player's language with an English translation, and a reviewer feedback area with three choices (approve, approve and do it myself, do not approve with a correction).
-- **One deterministic check** for a missed-prize complaint, which queries the warehouse and returns facts as code, not as model text.
-- **A starter answer bank** imported from the help desk's saved replies, and a study that compares the help desk, the warehouse table and the mailbox.
+- **A review artifact** that shows each case with its category, language, English translation, what to check, a recommendation, a suggested action, a drafted reply in the player's language with a translation, and a reviewer feedback area with three choices (approve, approve and do it myself, do not approve with a correction).
 
-None of them sends anything to a player.
+Along the way the same effort produced one deterministic check for a missed-prize complaint, a starter answer bank imported from the help desk's saved replies, and a study comparing the help desk, the warehouse table and the mailbox.
 
-## What we are building this week
+They answered the design questions: which categories exist, which checks each one needs, what a reviewer needs to see, and where the data is. None of them sends anything to a player.
 
-The smallest end-to-end flow, for one game and one ticket category: take a ticket in, classify and translate it, run one check, recommend an action, draft a reply, put it in front of a reviewer, and record the decision. See the [spec](docs/spec-v0.1.md) for the inputs, decision rules, approval table, a synthetic ticket and acceptance criteria.
+## What we are building now: the real system, from scratch
+
+BeachSup is a large system on a lot of data: a long history of tickets and replies, several data sources to check against, and a growing set of games. As with BumBI, I am building it from the ground up as one architecture, not as a script that grows:
+
+- **Ingestion and case store.** Email in, one case per player conversation, an append-only event log behind every timestamp and measure.
+- **Knowledge layer.** The decision trees, the category rules and an answer bank, kept current from reviewed outcomes.
+- **Understanding.** Category, language and translation from foundation models on Amazon Bedrock.
+- **Resolvers.** Deterministic checks against the data warehouse, the game database and the internal admin system.
+- **Action and review.** Recommendation, a draft reply, a flag to support, a review interface that stores every decision, and an audit trail.
+- **Infrastructure.** Servers and pods to run it, with the models behind a managed gateway.
+
+The first end-to-end slice is one game and one ticket category. See the [spec](docs/spec-v0.1.md) for the target architecture, the inputs, decision rules, approval table, a synthetic ticket and acceptance criteria.
 
 ## My role
 
-I am building the whole architecture of the system, end to end:
-
-- **Infrastructure:** the servers and pods it runs on.
-- **Model access:** the foundation models, through Amazon Bedrock.
-- **Features:** the full set of capabilities in the main stream and in the spec.
-- **Product design:** the mockups, the workflow and its human-oversight rules, and the phase approvals.
-
-The pilot pieces that exist today, the hourly command and the review artifact, were built by a colleague on the AI enablement team. The support knowledge is maintained with the support team.
+I am building the whole system: the architecture, the infrastructure (servers and pods), the Bedrock model access, the data layer, the features and the mockups, plus the workflow and its human-oversight rules. The two design probes above were built first by a colleague. The support knowledge is maintained with the support team.
 
 ## What is still open
 

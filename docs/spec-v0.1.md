@@ -39,9 +39,61 @@ flowchart LR
 | 6. Reply and flag | A draft reply in the player's language with an English translation, plus a flag to support when a person must act | [Today] in the review artifact |
 | 7. Approve | Support approves, edits or rejects, with a reason | [Today] in the artifact. [This week] stored in the build |
 
-## 3. What the existing artifact and command already do
+## 3. Target architecture
 
-An engineer on the team built these, and they are the main stream in miniature.
+BeachSup is built from scratch as one system on a large amount of data: a long history of tickets and replies, several sources to check against, and more games to follow. The command and the artifact below were design probes. This is the system.
+
+```mermaid
+flowchart TB
+  subgraph IN[Ingestion]
+    M[Support mailbox]
+    T[Warehouse ticket table<br/>cross-check]
+  end
+  subgraph CORE[BeachSup services on servers and pods]
+    CS[Case store and event log<br/>one case per conversation]
+    KN[Knowledge layer<br/>decision trees, rules, answer bank]
+    UN[Understanding<br/>category, language, translation]
+    RS[Resolvers<br/>deterministic checks]
+    AC[Action and output<br/>recommendation, draft, flag]
+    RV[Review interface and audit trail]
+  end
+  BR[Foundation models on<br/>Amazon Bedrock]
+  subgraph SRC[Data sources to check]
+    WH[Data warehouse]
+    DB[Game database]
+    BO[Internal admin system]
+  end
+  M --> CS
+  T -.-> CS
+  CS --> UN
+  KN --> UN
+  UN <--> BR
+  UN --> RS
+  RS --> WH
+  RS --> DB
+  RS --> BO
+  RS --> AC
+  AC <--> BR
+  AC --> RV
+  RV -->|approved outcomes| KN
+```
+
+| Layer | What it does | Status |
+|---|---|---|
+| Ingestion | Reads the support mailbox, with the warehouse ticket table as a cross-check | [Today] warehouse table only. [Open] mailbox |
+| Case store and event log | One case per player conversation: open, merge, close, reopen. Every timestamp and measure is derived from the append-only log | [This week] |
+| Knowledge layer | Category rules, decision trees, answer bank, updated only from reviewed outcomes | [Today] as files. [This week] wired into the flow |
+| Understanding | One model pass per case for category, language and translation. Identifiers and amounts are parsed by code from the raw text, never from a translation | [Today] in the probes. [This week] as a service |
+| Resolvers | Deterministic checks, one per category, against the warehouse, the game database or the admin system | [Today] one. [Open] others |
+| Action and output | Recommendation, draft reply with translation, flag to support, routed by autonomy tier | [This week] |
+| Review interface and audit trail | Reviewer actions stored with the evidence and the version of the knowledge used | [This week] |
+| Infrastructure | Servers and pods for the services, foundation models through Amazon Bedrock | [This week] |
+
+Design rules that hold across the layers: a check result is written by code and never by a model; a case is a conversation, not a message; every action is explainable afterwards from the log.
+
+## 4. The design probes: what the existing artifact and command already do
+
+An engineer on the team built these first, to test the idea and to learn what the real design needs. They are the main stream in miniature, and they are prototypes, not the system.
 
 - **Hourly pull and tag.** New tickets are pulled, each tagged into one of ten categories from the message text and not the form field, with a per-case log of every tagged and skipped ticket so a silent omission would show. A missing player id does not stop tagging.
 - **A learning loop.** The support knowledge is updated only when a case brings genuinely new information. A matching case updates a counter, not prose. Changes to the core decision knowledge go through a reviewed pull request.
@@ -50,7 +102,7 @@ An engineer on the team built these, and they are the main stream in miniature.
 - **One resolver** for a missed-prize complaint.
 - **An answer bank** seeded from the help desk's saved replies, and a gap study comparing the help desk, the warehouse table and the mailbox.
 
-## 4. Autonomy over time
+## 5. Autonomy over time
 
 **Version 1: everything needs a support person's approval.** `autonomy_tier` is always `REVIEW`. The list of categories that may answer on their own starts empty.
 
@@ -73,13 +125,13 @@ This applies only to informational categories, never to anything that can end in
 - never lift a purchase lock;
 - never write player personal data into the knowledge.
 
-## 5. What it reads
+## 6. What it reads
 
 **From a ticket:** ticket id; player id (may be missing); message text, in order; language; platform and player tier; time received; and the player's own subject choice, used as a tie-breaker at most.
 
 **Support knowledge:** a category taxonomy with collision rules, the list of actions support is allowed to take, compensation guidance by player tier (a reference band, never a promise), the standard reply voice, a decision tree per category, and the answer bank. [Today]
 
-## 6. How it decides
+## 7. How it decides
 
 1. **Classify** into exactly one of ten categories (refund or purchase lock, perceived unfair play, freeze or disconnection, purchase not received, account, events and rewards, game rules, technical or ads, abuse, untagged). A message that fits nowhere is `untagged`, not forced. Non-English text is normal and is classified by meaning.
 2. **Missing player id.** Classify anyway. The reply asks for the id and the case is flagged.
@@ -91,7 +143,7 @@ This applies only to informational categories, never to anything that can end in
 5. **Flag to support** whenever the action is not a plain reply.
 6. **Confidence:** low, medium or high, conservative for money, account actions and high-tier players.
 
-## 7. What it produces, and what needs a person
+## 8. What it produces, and what needs a person
 
 | Output or action | Needs human approval? |
 |---|---|
@@ -106,7 +158,7 @@ This applies only to informational categories, never to anything that can end in
 
 A draft never states a confirmed amount. If compensation may apply, it says the case is being reviewed.
 
-## 8. The smallest end-to-end flow for this week
+## 9. The smallest end-to-end flow for this week
 
 [This week] One game, one category (events and rewards, because a resolver already exists for a missed-prize complaint).
 
@@ -149,7 +201,7 @@ A draft never states a confirmed amount. If compensation may apply, it says the 
 7. A ticket with no player id is still classified, the draft asks for the id, and the case is flagged.
 8. Running the same ticket twice does not create a second record.
 
-## 9. Status summary
+## 10. Status summary
 
 | Piece | Status |
 |---|---|
@@ -164,7 +216,7 @@ A draft never states a confirmed amount. If compensation may apply, it says the 
 | Sending a reply or changing an account | Not in v0.1 |
 | Automatic sending for any category | Not in v0.1; earned later |
 
-## 10. Decisions still open
+## 11. Decisions still open
 
 1. **Ticket source.** Keep reading the warehouse table, or switch to the mailbox once access exists. Mailbox first is the stated intent, because BeachSup must send mail anyway and some messages never become help-desk tickets.
 2. **Who sends an approved reply.** A person in the help desk, or the system after approval.
@@ -173,7 +225,7 @@ A draft never states a confirmed amount. If compensation may apply, it says the 
 5. **Which resolvers come after the first.** The admin system and the game database are the next candidates.
 6. **Translation.** It is generated inside the draft step today. Decide whether it should also be a separate, tested capability.
 
-## 11. Differences between the two sources
+## 12. Differences between the two sources
 
 - **The command tags only. The artifact drafts.** The hourly command assigns a category and records it. The classification, recommendation and draft come from a separate prompt behind the artifact. This week joins them.
 - **Feedback exists only in the artifact.** The command has no human decision step beyond the first-days manual check.
